@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Subnet Calculator — Client-Side Extension</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 14px/1.45 Arial, Helvetica, sans-serif; color: #333; background: #fff; }
+    .container { max-width: 1170px; margin: 0 auto; padding: 20px 15px; }
+    h1 { font-size: 36px; font-weight: 500; margin: 10px 0 20px; }
+    p { margin: 0 0 12px; }
+    .well { min-height: 20px; padding: 19px; margin: 20px 0; background: #f5f5f5; border: 1px solid #e3e3e3; border-radius: 4px; }
+    fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+    legend { display: block; width: 100%; padding: 0 0 8px; margin-bottom: 16px; font-size: 21px; line-height: 1.4; border-bottom: 1px solid #e5e5e5; }
+    label { display: block; font-weight: bold; margin-bottom: 6px; }
+    .ip-inputs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    input[type=number] { width: 70px; padding: 6px 8px; height: 34px; font: inherit; background: white; border: 1px solid #ccc; border-radius: 4px; }
+    input[type=number]:focus { outline: 2px solid #66afe9; outline-offset: 0; }
+    .help-block { display: block; margin: 8px 0 15px; color: #737373; }
+    .btn { display: inline-block; padding: 7px 13px; font: inherit; color: white; background: #337ab7; border: 1px solid #2e6da4; border-radius: 4px; cursor: pointer; }
+    .btn:hover { background: #286090; }
+    .table { width: 100%; border-collapse: collapse; background: white; }
+    .table th, .table td { padding: 8px; text-align: left; border: 1px solid #ddd; }
+    .table tbody tr:nth-child(odd) { background: #f9f9f9; }
+    #results { display: none; }
+    .error { color: #a94442; margin: 12px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Subnet Calculator</h1>
+    <p>Enter any IP address in the subnet and the prefix length.</p>
+
+    <form class="well" id="subnetForm">
+      <fieldset>
+        <legend>Subnet Prefix</legend>
+        <label for="b1">IP address / prefix length</label>
+        <div class="ip-inputs">
+          <input type="number" id="b1" value="137" aria-label="First IP byte"> .
+          <input type="number" id="b2" value="146" aria-label="Second IP byte"> .
+          <input type="number" id="b3" value="4" aria-label="Third IP byte"> .
+          <input type="number" id="b4" value="32" aria-label="Fourth IP byte"> /
+          <input type="number" id="preflen" value="22" aria-label="Prefix length">
+        </div>
+        <p class="help-block">Enter values between 0 and 255 for the bytes of the IP address and between 0 and 30 for the prefix.</p>
+        <button class="btn" type="submit">Submit</button>
+        <p class="error" id="error" role="alert" hidden></p>
+      </fieldset>
+    </form>
+
+    <div class="well" id="results">
+      <fieldset><legend>Results</legend></fieldset>
+      <table class="table">
+        <thead><tr><th>Description</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Subnet address</td><td id="subnet"></td></tr>
+          <tr><td>First host address</td><td id="first"></td></tr>
+          <tr><td>Entered address</td><td id="entered"></td></tr>
+          <tr><td>Last host address</td><td id="last"></td></tr>
+          <tr><td>Subnet broadcast address</td><td id="broadcast"></td></tr>
+          <tr><td>Netmask</td><td id="netmask"></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // Equivalent to ip_to_int() from Project 1. >>> 0 makes it unsigned.
+    function ipToInt(parts) {
+      return ((parts[0] << 24) | (parts[1] << 16) |
+              (parts[2] << 8) | parts[3]) >>> 0;
+    }
+
+    // Equivalent to int_to_ip() from Project 1.
+    function intToIp(value) {
+      return [(value >>> 24) & 255, (value >>> 16) & 255,
+              (value >>> 8) & 255, value & 255].join('.');
+    }
+
+    // Same IPv4 subnet calculations as the Python Project 1 program.
+    function calculateSubnet(parts, prefix) {
+      const ip = ipToInt(parts);
+      const mask = prefix === 0 ? 0 : (0xFFFFFFFF << (32 - prefix)) >>> 0;
+      const subnet = (ip & mask) >>> 0;
+      const broadcast = (subnet | (~mask)) >>> 0;
+      let first, last;
+      if (prefix === 32) {
+        first = last = subnet;
+      } else if (prefix === 31) {
+        first = subnet;
+        last = broadcast;
+      } else {
+        first = (subnet + 1) >>> 0;
+        last = (broadcast - 1) >>> 0;
+      }
+      return {
+        subnet: intToIp(subnet),
+        first: intToIp(first),
+        entered: intToIp(ip),
+        last: intToIp(last),
+        broadcast: intToIp(broadcast),
+        netmask: intToIp(mask)
+      };
+    }
+
+    document.getElementById('subnetForm').addEventListener('submit', function (event) {
+      event.preventDefault(); // Do not refresh the page or contact the server.
+      const byteFields = ['b1', 'b2', 'b3', 'b4'];
+      const fields = [...byteFields, 'preflen'];
+      const values = fields.map(id => document.getElementById(id).value.trim());
+      const error = document.getElementById('error');
+      // Basic safety check so invalid inputs never silently become an IP address.
+      if (values.some(value => !/^\d+$/.test(value)) ||
+          values.slice(0, 4).some(value => Number(value) > 255) ||
+          Number(values[4]) > 32) {
+        error.textContent = 'Enter four IP bytes from 0 to 255 and a prefix from 0 to 32.';
+        error.hidden = false;
+        document.getElementById('results').style.display = 'none';
+        return;
+      }
+      error.hidden = true;
+      const data = calculateSubnet(values.slice(0, 4).map(Number), Number(values[4]));
+      for (const key of ['subnet', 'first', 'entered', 'last', 'broadcast', 'netmask']) {
+        document.getElementById(key).textContent = data[key];
+      }
+      document.getElementById('results').style.display = 'block';
+    });
+  </script>
+</body>
+</html>
