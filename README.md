@@ -67,8 +67,3 @@ node test.js
 
 Tests cover standard subnet calculations, edge cases,
 invalid inputs, HTTP responses, and webpage delivery.
-
-## Academic Context
-
-Developed during CS331: Computer Networks at Colby College,
-Fall 2026.
